@@ -1,0 +1,25 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# .NET build files
+bin/
+obj/
+
+# Secrets and local settings
+appsettings.Development.json
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.*
+
+# Node.js (if applicable)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db

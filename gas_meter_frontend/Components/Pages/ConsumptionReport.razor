@@ -1,0 +1,669 @@
+
+@page "/monthly-consumption-report"
+
+@using System.Globalization
+@using gas_meter_frontend.Models.Reports
+@using gas_meter_frontend.Services
+
+@inject ReportsApiService ReportsApi
+
+<PageTitle>Consumption Analytics</PageTitle>
+
+<div class="report-page">
+
+    <div class="report-header">
+        <div>
+            <h2>Consumption Analytics</h2>
+            <p>View and analyze consumer-wise daily and monthly gas consumption.</p>
+        </div>
+    </div>
+
+    <!-- FILTER TOOLBAR -->
+    <div class="report-toolbar">
+
+        <div class="filter-group report-type">
+            <label>Report Type</label>
+
+            <div class="report-toggle">
+                <button type="button"
+                        class="@(SelectedReport == "Daily" ? "active" : "")"
+                        @onclick='() => ChangeReportType("Daily")'
+                        disabled="@IsLoading">
+                    Daily Breakdown
+                </button>
+
+                <button type="button"
+                        class="@(SelectedReport == "Monthly" ? "active" : "")"
+                        @onclick='() => ChangeReportType("Monthly")'
+                        disabled="@IsLoading">
+                    Monthly Summary
+                </button>
+            </div>
+        </div>
+
+        <div class="filter-group">
+            <label for="consumerIdFilter">Consumer ID</label>
+            <input id="consumerIdFilter"
+                   type="number"
+                   min="1"
+                   placeholder="Enter Consumer ID"
+                   @bind="ConsumerIdFilter"
+                   @bind:event="oninput"
+                   disabled="@IsLoading" />
+        </div>
+
+        <div class="filter-group">
+            <label for="msnFilter">MSN</label>
+            <input id="msnFilter"
+                   type="text"
+                   placeholder="Enter MSN"
+                   @bind="MsnFilter"
+                   @bind:event="oninput"
+                   disabled="@IsLoading" />
+        </div>
+
+        <div class="filter-group month-filter">
+            <label for="monthPicker">Select Month</label>
+
+            <div class="month-actions">
+                <input id="monthPicker"
+                       type="month"
+                       value="@SelectedMonth"
+                       @onchange="OnMonthChanged"
+                       disabled="@IsLoading" />
+
+                <button type="button"
+                        class="generate-btn"
+                        @onclick="LoadReportAsync"
+                        disabled="@IsLoading">
+                    @(IsLoading ? "Loading..." : "Generate Report")
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="report-error">
+            @ErrorMessage
+        </div>
+    }
+
+    @if (IsLoading)
+    {
+        <div class="report-loading">
+            <div class="loading-spinner"></div>
+            <span>Loading report data...</span>
+        </div>
+    }
+    else if (HasLoaded)
+    {
+        @if (SelectedReport == "Daily")
+        {
+            <!-- DAILY SUMMARY CARDS -->
+            <div class="summary-cards">
+
+                <div class="summary-card">
+                    <span>Total Consumers</span>
+                    <h3>@DailyConsumerCount</h3>
+                </div>
+
+                <div class="summary-card">
+                    <span>Total Consumption</span>
+                    <h3>@DailyGrandTotal.ToString("N3") SCM</h3>
+                </div>
+
+                <div class="summary-card">
+                    <span>Average Consumption</span>
+                    <h3>@DailyAverage.ToString("N3") SCM</h3>
+                </div>
+
+                <div class="summary-card">
+                    <span>Highest Consumption</span>
+                    <h3>@DailyHighestConsumption.ToString("N3") SCM</h3>
+                </div>
+
+            </div>
+
+            <!-- DAILY TABLE -->
+            <div class="report-section">
+
+                <div class="section-heading">
+                    <h3>Daily Consumer Consumption</h3>
+                    <span>@SelectedMonthLabel</span>
+                </div>
+
+                <div class="table-container">
+                    <table class="report-table daily-table">
+                        <thead>
+                            <tr>
+                                <th>Consumer ID</th>
+                                <th>Consumer Name</th>
+                                <th>MSN</th>
+                                <th>Previous Month SCM</th>
+                                <th>Current Month Reading</th>
+
+                                @foreach (var day in DaysInSelectedMonth)
+                                {
+                                    <th>@day.ToString("dd-MMM", CultureInfo.InvariantCulture)</th>
+                                }
+
+                                <th>Total SCM</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @if (DailyPageRows.Any())
+                            {
+                                @foreach (var row in DailyPageRows)
+                                {
+                                    <tr>
+                                        <td>@row.ConsumerId</td>
+                                        <td>@row.ConsumerName</td>
+                                        <td>@(row.Msn ?? "-")</td>
+                                        <td>@row.PreviousMonthConsumption.ToString("N3")</td>
+                                        <td>@(row.CurrentMonthReading ?? "-")</td>
+
+                                        @foreach (var day in DaysInSelectedMonth)
+                                        {
+                                            var key = day.ToString("dd-MMM", CultureInfo.InvariantCulture);
+                                            var value = row.DailyConsumption.GetValueOrDefault(key, 0m);
+
+                                            <td>@value.ToString("N3")</td>
+                                        }
+
+                                        <td>@row.TotalScm.ToString("N3")</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="@(6 + DaysInSelectedMonth.Count)"
+                                        class="no-records">
+                                        No consumer records found for the selected filters.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                        @if (DailyConsumerCount > 0)
+                        {
+                            <tfoot>
+                                <tr class="total-row">
+                                    <td colspan="5">Filtered Total</td>
+
+                                    @foreach (var day in DaysInSelectedMonth)
+                                    {
+                                        var key = day.ToString("dd-MMM", CultureInfo.InvariantCulture);
+                                        <td>@GetFilteredDailyTotal(key).ToString("N3")</td>
+                                    }
+
+                                    <td>@DailyGrandTotal.ToString("N3")</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+
+                <!-- DAILY PAGINATION -->
+                @if (DailyConsumerCount > 0)
+                {
+                    <div class="report-pagination">
+
+                        <span class="pagination-info">
+                            Showing @DailyStartRecord–@DailyEndRecord
+                            of @DailyConsumerCount consumers
+                        </span>
+
+                        <div class="pagination-controls">
+                            <label for="dailyPageSize">Rows per page</label>
+
+                            <select id="dailyPageSize"
+                                    value="@DailyPageSize"
+                                    @onchange="OnDailyPageSizeChanged">
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                                <option value="50">50</option>
+                            </select>
+
+                            <div class="pagination-buttons">
+                                <button type="button"
+                                        class="pagination-btn"
+                                        disabled="@(DailyCurrentPage == 1)"
+                                        @onclick="PreviousDailyPage">
+                                    Previous
+                                </button>
+
+                                @foreach (var pageNumber in DailyPageNumbers)
+                                {
+                                    <button type="button"
+                                            class="pagination-btn @(DailyCurrentPage == pageNumber ? "active" : "")"
+                                            @onclick="() => GoToDailyPage(pageNumber)">
+                                        @(pageNumber)
+                                    </button>
+                                }
+
+                                <button type="button"
+                                        class="pagination-btn"
+                                        disabled="@(DailyCurrentPage >= DailyTotalPages)"
+                                        @onclick="NextDailyPage">
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (SelectedReport == "Monthly")
+        {
+            <!-- MONTHLY SUMMARY CARDS -->
+            <div class="summary-cards">
+
+                <div class="summary-card">
+                    <span>Total Consumers</span>
+                    <h3>@MonthlyConsumerCount</h3>
+                </div>
+
+                <div class="summary-card">
+                    <span>Previous Month Consumption</span>
+                    <h3>@MonthlyPreviousTotal.ToString("N3") SCM</h3>
+                </div>
+
+                <div class="summary-card">
+                    <span>Current Month Consumption</span>
+                    <h3>@MonthlyCurrentTotal.ToString("N3") SCM</h3>
+                </div>
+
+                <div class="summary-card">
+                    <span>Current Month Billing</span>
+                    <h3>₹@MonthlyCostTotal.ToString("N2")</h3>
+                </div>
+
+            </div>
+
+            <!-- MONTHLY TABLE -->
+            <div class="report-section">
+
+                <div class="section-heading">
+                    <h3>Monthly Consumer Summary</h3>
+                    <span>@SelectedMonthLabel</span>
+                </div>
+
+                <div class="table-container">
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th>Consumer ID</th>
+                                <th>Consumer Name</th>
+                                <th>MSN</th>
+                                <th>Previous Month SCM</th>
+                                <th>Current Month SCM</th>
+                                <th>Current Month Cost (₹)</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @if (MonthlyPageRows.Any())
+                            {
+                                @foreach (var row in MonthlyPageRows)
+                                {
+                                    <tr>
+                                        <td>@row.ConsumerId</td>
+                                        <td>@row.ConsumerName</td>
+                                        <td>@(row.Msn ?? "-")</td>
+                                        <td>@row.PreviousMonthConsumption.ToString("N3")</td>
+                                        <td>@row.CurrentMonthConsumption.ToString("N3")</td>
+                                        <td>₹@row.CurrentMonthCost.ToString("N2")</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="6" class="no-records">
+                                        No consumer records found for the selected filters.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                        @if (MonthlyConsumerCount > 0)
+                        {
+                            <tfoot>
+                                <tr class="total-row">
+                                    <td colspan="3">Filtered Total</td>
+                                    <td>@MonthlyPreviousTotal.ToString("N3")</td>
+                                    <td>@MonthlyCurrentTotal.ToString("N3")</td>
+                                    <td>₹@MonthlyCostTotal.ToString("N2")</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+
+                <!-- MONTHLY PAGINATION -->
+                @if (MonthlyConsumerCount > 0)
+                {
+                    <div class="report-pagination">
+
+                        <span class="pagination-info">
+                            Showing @MonthlyStartRecord–@MonthlyEndRecord
+                            of @MonthlyConsumerCount consumers
+                        </span>
+
+                        <div class="pagination-controls">
+                            <label for="monthlyPageSize">Rows per page</label>
+
+                            <select id="monthlyPageSize"
+                                    value="@MonthlyPageSize"
+                                    @onchange="OnMonthlyPageSizeChanged">
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                                <option value="50">50</option>
+                            </select>
+
+                            <div class="pagination-buttons">
+                                <button type="button"
+                                        class="pagination-btn"
+                                        disabled="@(MonthlyCurrentPage == 1)"
+                                        @onclick="PreviousMonthlyPage">
+                                    Previous
+                                </button>
+
+                                @foreach (var pageNumber in MonthlyPageNumbers)
+                                {
+                                    <button type="button"
+                                            class="pagination-btn @(MonthlyCurrentPage == pageNumber ? "active" : "")"
+                                            @onclick="() => GoToMonthlyPage(pageNumber)">
+                                        @(pageNumber)
+                                    </button>
+                                }
+
+                                <button type="button"
+                                        class="pagination-btn"
+                                        disabled="@(MonthlyCurrentPage >= MonthlyTotalPages)"
+                                        @onclick="NextMonthlyPage">
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+
+</div>
+
+@code {
+    // REPORT SETTINGS
+    private string SelectedReport = "Daily";
+    private string SelectedMonth = DateTime.Today.ToString("yyyy-MM");
+    private string ConsumerIdFilter = "";
+    private string MsnFilter = "";
+
+    private bool IsLoading;
+    private bool HasLoaded;
+    private string ErrorMessage = "";
+
+    // PAGINATION SETTINGS
+    private int DailyPageSize = 10;
+    private int MonthlyPageSize = 10;
+    private int DailyCurrentPage = 1;
+    private int MonthlyCurrentPage = 1;
+
+    // REPORT DATA
+    private List<DailyConsumptionReport> DailyReports = new();
+    private List<MonthlyConsumptionReport> MonthlyReports = new();
+
+    // SELECTED MONTH
+    private DateOnly SelectedMonthDate =>
+        DateOnly.ParseExact(SelectedMonth, "yyyy-MM", CultureInfo.InvariantCulture);
+
+    private string SelectedMonthLabel =>
+        SelectedMonthDate.ToString("MMM-yyyy", CultureInfo.InvariantCulture);
+
+    private List<DateOnly> DaysInSelectedMonth =>
+        Enumerable.Range(
+            1,
+            DateTime.DaysInMonth(SelectedMonthDate.Year, SelectedMonthDate.Month))
+        .Select(day => new DateOnly(
+            SelectedMonthDate.Year,
+            SelectedMonthDate.Month,
+            day))
+        .ToList();
+
+    private void OnMonthChanged(ChangeEventArgs e)
+    {
+        SelectedMonth = e.Value?.ToString() ?? DateTime.Today.ToString("yyyy-MM");
+        ResetPagination();
+    }
+
+    // FILTERING
+    private List<DailyConsumptionReport> DailyConsumerRows =>
+        DailyReports
+            .Where(row => !row.IsTotalRow)
+            .Where(row =>
+                string.IsNullOrWhiteSpace(ConsumerIdFilter) ||
+                row.ConsumerId?.ToString() == ConsumerIdFilter.Trim())
+            .Where(row =>
+                string.IsNullOrWhiteSpace(MsnFilter) ||
+                (row.Msn ?? "").Contains(
+                    MsnFilter.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+            .OrderBy(row => row.SortOrder)
+            .ThenBy(row => row.ConsumerId)
+            .ToList();
+
+    private List<MonthlyConsumptionReport> MonthlyConsumerRows =>
+        MonthlyReports
+            .Where(row => !row.IsTotalRow)
+            .Where(row =>
+                string.IsNullOrWhiteSpace(ConsumerIdFilter) ||
+                row.ConsumerId?.ToString() == ConsumerIdFilter.Trim())
+            .Where(row =>
+                string.IsNullOrWhiteSpace(MsnFilter) ||
+                (row.Msn ?? "").Contains(
+                    MsnFilter.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+            .OrderBy(row => row.SortOrder)
+            .ThenBy(row => row.ConsumerId)
+            .ToList();
+
+    // DAILY CALCULATIONS
+    private int DailyConsumerCount => DailyConsumerRows.Count;
+
+    private decimal DailyGrandTotal =>
+        DailyConsumerRows.Sum(row => row.TotalScm);
+
+    private decimal DailyAverage =>
+        DailyConsumerCount == 0 ? 0m : DailyGrandTotal / DailyConsumerCount;
+
+    private decimal DailyHighestConsumption =>
+        DailyConsumerCount == 0 ? 0m : DailyConsumerRows.Max(row => row.TotalScm);
+
+    private decimal GetFilteredDailyTotal(string dayKey) =>
+        DailyConsumerRows.Sum(row =>
+            row.DailyConsumption.GetValueOrDefault(dayKey, 0m));
+
+    // MONTHLY CALCULATIONS
+    private int MonthlyConsumerCount => MonthlyConsumerRows.Count;
+
+    private decimal MonthlyPreviousTotal =>
+        MonthlyConsumerRows.Sum(row => row.PreviousMonthConsumption);
+
+    private decimal MonthlyCurrentTotal =>
+        MonthlyConsumerRows.Sum(row => row.CurrentMonthConsumption);
+
+    private decimal MonthlyCostTotal =>
+        MonthlyConsumerRows.Sum(row => row.CurrentMonthCost);
+
+    // DAILY PAGINATION
+    private int DailyTotalPages =>
+        Math.Max(1, (int)Math.Ceiling((double)DailyConsumerCount / DailyPageSize));
+
+    private List<DailyConsumptionReport> DailyPageRows =>
+        DailyConsumerRows
+            .Skip((DailyCurrentPage - 1) * DailyPageSize)
+            .Take(DailyPageSize)
+            .ToList();
+
+    private int DailyStartRecord =>
+        DailyConsumerCount == 0 ? 0 : ((DailyCurrentPage - 1) * DailyPageSize) + 1;
+
+    private int DailyEndRecord =>
+        Math.Min(DailyCurrentPage * DailyPageSize, DailyConsumerCount);
+
+    private IEnumerable<int> DailyPageNumbers =>
+        Enumerable.Range(1, DailyTotalPages);
+
+    private void GoToDailyPage(int pageNumber)
+    {
+        if (pageNumber >= 1 && pageNumber <= DailyTotalPages)
+            DailyCurrentPage = pageNumber;
+    }
+
+    private void PreviousDailyPage()
+    {
+        if (DailyCurrentPage > 1)
+            DailyCurrentPage--;
+    }
+
+    private void NextDailyPage()
+    {
+        if (DailyCurrentPage < DailyTotalPages)
+            DailyCurrentPage++;
+    }
+
+    private void OnDailyPageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pageSize))
+        {
+            DailyPageSize = pageSize;
+            DailyCurrentPage = 1;
+        }
+    }
+
+    // MONTHLY PAGINATION
+    private int MonthlyTotalPages =>
+        Math.Max(1, (int)Math.Ceiling((double)MonthlyConsumerCount / MonthlyPageSize));
+
+    private List<MonthlyConsumptionReport> MonthlyPageRows =>
+        MonthlyConsumerRows
+            .Skip((MonthlyCurrentPage - 1) * MonthlyPageSize)
+            .Take(MonthlyPageSize)
+            .ToList();
+
+    private int MonthlyStartRecord =>
+        MonthlyConsumerCount == 0 ? 0 : ((MonthlyCurrentPage - 1) * MonthlyPageSize) + 1;
+
+    private int MonthlyEndRecord =>
+        Math.Min(MonthlyCurrentPage * MonthlyPageSize, MonthlyConsumerCount);
+
+    private IEnumerable<int> MonthlyPageNumbers =>
+        Enumerable.Range(1, MonthlyTotalPages);
+
+    private void GoToMonthlyPage(int pageNumber)
+    {
+        if (pageNumber >= 1 && pageNumber <= MonthlyTotalPages)
+            MonthlyCurrentPage = pageNumber;
+    }
+
+    private void PreviousMonthlyPage()
+    {
+        if (MonthlyCurrentPage > 1)
+            MonthlyCurrentPage--;
+    }
+
+    private void NextMonthlyPage()
+    {
+        if (MonthlyCurrentPage < MonthlyTotalPages)
+            MonthlyCurrentPage++;
+    }
+
+    private void OnMonthlyPageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pageSize))
+        {
+            MonthlyPageSize = pageSize;
+            MonthlyCurrentPage = 1;
+        }
+    }
+
+    // RESET PAGINATION
+    private void ResetPagination()
+    {
+        DailyCurrentPage = 1;
+        MonthlyCurrentPage = 1;
+    }
+
+    // INITIAL LOAD
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadReportAsync();
+    }
+
+    // CHANGE REPORT TYPE
+    private async Task ChangeReportType(string reportType)
+    {
+        if (SelectedReport == reportType)
+            return;
+
+        SelectedReport = reportType;
+        ResetPagination();
+
+        await LoadReportAsync();
+    }
+
+    // LOAD REPORT
+    private async Task LoadReportAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedMonth) ||
+            !DateOnly.TryParseExact(
+                SelectedMonth,
+                "yyyy-MM",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var month))
+        {
+            ErrorMessage = "Please select a valid month.";
+            return;
+        }
+
+        try
+        {
+            IsLoading = true;
+            HasLoaded = false;
+            ErrorMessage = "";
+
+            ResetPagination();
+
+            if (SelectedReport == "Daily")
+            {
+                DailyReports =
+                    await ReportsApi.GetDailyConsumptionReportAsync(month);
+            }
+            else
+            {
+                MonthlyReports =
+                    await ReportsApi.GetMonthlyConsumptionSummaryAsync(month);
+            }
+
+            HasLoaded = true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load report: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+}

@@ -1,0 +1,5 @@
+
+<Solution>
+  <Project Path="gas_meter_backend/gas_meter_backend.csproj" />
+  <Project Path="gas_meter_frontend/gas_meter_frontend.csproj" Id="dddd55b6-b924-4c42-aa5f-e5d77053c4b6" />
+</Solution>

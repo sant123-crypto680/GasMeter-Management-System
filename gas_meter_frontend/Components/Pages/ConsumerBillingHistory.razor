@@ -1,0 +1,297 @@
+
+@page "/consumer-billing-history/{ConsumerId:long}"
+@using gas_meter_frontend.Models
+@inject gas_meter_frontend.Services.ConsumerApiService ConsumerService
+@inject NavigationManager Navigation
+
+<PageTitle>Consumer Billing History</PageTitle>
+
+<div class="consumer-billing-page">
+
+    <div class="billing-heading">
+
+        <div>
+            <h2>Consumer Billing History</h2>
+            <p>View billing records and consumption details.</p>
+        </div>
+
+        <button class="btn btn-outline-primary"
+                @onclick="GoBack">
+            ← Back to Consumers
+        </button>
+
+    </div>
+
+    <div class="consumer-summary-card">
+        <div>
+            <span class="summary-label">Consumer ID</span>
+            <h3>@ConsumerId</h3>
+        </div>
+
+        <div>
+            <span class="summary-label">Total Billing Records</span>
+            <h3>@(billingResponse?.TotalRecords ?? 0)</h3>
+        </div>
+    </div>
+
+    <!-- Date filters -->
+    <div class="billing-filter-card">
+
+        <div class="filter-field">
+            <label>From Date</label>
+
+            <input type="date"
+                   class="form-control"
+                   @bind="fromDate" />
+        </div>
+
+        <div class="filter-field">
+            <label>To Date</label>
+
+            <input type="date"
+                   class="form-control"
+                   @bind="toDate" />
+        </div>
+
+        <div class="filter-actions">
+
+            <button class="btn btn-primary"
+                    @onclick="ApplyFiltersAsync"
+                    disabled="@isLoading">
+                Apply Filter
+            </button>
+
+            <button class="btn btn-outline-secondary"
+                    @onclick="ClearFiltersAsync"
+                    disabled="@isLoading">
+                Clear
+            </button>
+
+        </div>
+
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="status-message">
+            Loading billing history...
+        </div>
+    }
+
+    @if (!isLoading && billingResponse != null)
+    {
+        @if (billingResponse.Data.Count > 0)
+        {
+            <div class="billing-table-container">
+
+                <table class="table billing-table">
+
+                    <thead>
+                        <tr>
+                            <th>Billing ID</th>
+                            <th>Billing Date</th>
+                            <th>Meter ID</th>
+                            <th>Consumption (SCM)</th>
+                            <th>Applied Rate</th>
+                            <th>Energy Cost</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var bill in billingResponse.Data)
+                        {
+                            <tr>
+                                <td>@bill.BillingId</td>
+
+                                <td>
+                                    @bill.BillingDate.ToString("dd-MMM-yyyy")
+                                </td>
+
+                                <td>@bill.MeterId</td>
+
+                                <td class="consumption">
+                                    @bill.ConsumptionScm.ToString("N3")
+                                </td>
+
+                                <td>
+                                    @bill.AppliedRate.ToString("C2",
+                                        System.Globalization.CultureInfo.GetCultureInfo("en-IN"))
+                                </td>
+
+                                <td class="energy-cost">
+                                    @bill.EnergyCost.ToString("C2",
+                                        System.Globalization.CultureInfo.GetCultureInfo("en-IN"))
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+
+            </div>
+        }
+        else
+        {
+            <div class="empty-message">
+                No billing records found for the selected date range.
+            </div>
+        }
+
+        <!-- Pagination -->
+        @if (billingResponse.TotalRecords > 0)
+        {
+            <div class="pagination-section">
+
+                <div class="pagination-info">
+                    Showing @StartRecord to @EndRecord
+                    of @billingResponse.TotalRecords records
+                </div>
+
+                <div class="pagination-buttons">
+
+                    <button class="btn btn-outline-primary"
+                            @onclick="PreviousPageAsync"
+                            disabled="@(currentPage <= 1 || isLoading)">
+                        Previous
+                    </button>
+
+                    <span class="page-number">
+                        Page @currentPage of @TotalPages
+                    </span>
+
+                    <button class="btn btn-outline-primary"
+                            @onclick="NextPageAsync"
+                            disabled="@(currentPage >= TotalPages || isLoading)">
+                        Next
+                    </button>
+
+                </div>
+
+            </div>
+        }
+    }
+
+</div>
+
+@code {
+    [Parameter]
+    public long ConsumerId { get; set; }
+
+    private ConsumerBillingHistoryResponse? billingResponse;
+
+    private DateOnly? fromDate;
+    private DateOnly? toDate;
+
+    private int currentPage = 1;
+    private int pageSize = 10;
+
+    private bool isLoading;
+    private string? errorMessage;
+
+    private int TotalPages =>
+        billingResponse == null
+            ? 0
+            : (int)Math.Ceiling(
+                (double)billingResponse.TotalRecords / pageSize);
+
+    private long StartRecord =>
+        billingResponse == null || billingResponse.TotalRecords == 0
+            ? 0
+            : ((long)(currentPage - 1) * pageSize) + 1;
+
+    private long EndRecord =>
+        billingResponse == null
+            ? 0
+            : Math.Min(
+                (long)currentPage * pageSize,
+                billingResponse.TotalRecords);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        currentPage = 1;
+        await LoadBillingHistoryAsync();
+    }
+
+    // Fetches billing history from the backend.
+    private async Task LoadBillingHistoryAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            if (fromDate.HasValue &&
+                toDate.HasValue &&
+                fromDate.Value > toDate.Value)
+            {
+                throw new ArgumentException(
+                    "From Date cannot be later than To Date.");
+            }
+
+            billingResponse =
+                await ConsumerService.GetConsumerBillingHistoryAsync(
+                    ConsumerId,
+                    fromDate,
+                    toDate,
+                    currentPage,
+                    pageSize);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            billingResponse = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Applies selected date filters.
+    private async Task ApplyFiltersAsync()
+    {
+        currentPage = 1;
+        await LoadBillingHistoryAsync();
+    }
+
+    // Clears date filters and reloads all billing records.
+    private async Task ClearFiltersAsync()
+    {
+        fromDate = null;
+        toDate = null;
+        currentPage = 1;
+
+        await LoadBillingHistoryAsync();
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (currentPage > 1)
+        {
+            currentPage--;
+            await LoadBillingHistoryAsync();
+        }
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (currentPage < TotalPages)
+        {
+            currentPage++;
+            await LoadBillingHistoryAsync();
+        }
+    }
+
+    // Returns to the consumer list.
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/billing-history");
+    }
+}

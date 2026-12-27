@@ -1,0 +1,170 @@
+﻿.consumers-page {
+    padding: 22px 24px;
+    min-height: calc(100vh - 70px);
+    background-color: #f5f7fb;
+}
+
+.page-heading {
+    margin-bottom: 24px;
+}
+
+    .page-heading h2 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 6px;
+    }
+
+    .page-heading p {
+        color: #64748b;
+        margin-bottom: 0;
+        font-size: 15px;
+    }
+
+/* Search toolbar */
+.consumer-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: white;
+    padding: 20px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    margin-bottom: 18px;
+}
+
+.search-box {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    max-width: 650px;
+}
+
+    .search-box input {
+        min-width: 0;
+        height: 42px;
+    }
+
+    .search-box button,
+    .consumer-toolbar > button {
+        height: 42px;
+        white-space: nowrap;
+    }
+
+/* Record count */
+.records-info {
+    margin-bottom: 14px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* Table */
+.consumer-table-container {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.consumer-table {
+    margin-bottom: 0;
+    min-width: 850px;
+}
+
+    .consumer-table thead th {
+        background-color: #f1f5f9;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 16px;
+        white-space: nowrap;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .consumer-table tbody td {
+        padding: 16px;
+        vertical-align: middle;
+        color: #475569;
+        font-size: 14px;
+    }
+
+    .consumer-table tbody tr:hover {
+        background-color: #f8fafc;
+    }
+
+.consumer-name {
+    font-weight: 600;
+    color: #1e293b !important;
+}
+
+.meter-badge {
+    display: inline-block;
+    padding: 5px 10px;
+    background-color: #eff6ff;
+    color: #2563eb;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.balance {
+    font-weight: 700;
+    color: #15803d !important;
+    white-space: nowrap;
+}
+
+/* Pagination */
+.pagination-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 18px 4px;
+}
+
+.pagination-info {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.pagination-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.page-number {
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.empty-message,
+.status-message {
+    padding: 30px;
+    text-align: center;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    color: #64748b;
+}
+
+@media (max-width: 650px) {
+    .consumers-page {
+        padding: 16px;
+    }
+
+    .consumer-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .search-box {
+        max-width: none;
+    }
+
+    .pagination-section {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

@@ -1,0 +1,232 @@
+@page "/consumer-details/{ConsumerId:long}"
+
+@using gas_meter_frontend.Models
+@using gas_meter_frontend.Services
+
+@inject ConsumerDetailsApiService ConsumerDetailsService
+
+<PageTitle>Consumer Details</PageTitle>
+
+<div class="consumer-details-page">
+
+    <div class="details-heading">
+        <div>
+            <h2>Consumer Details</h2>
+            <p>View consumer, meter and prepaid account information.</p>
+        </div>
+
+        <a href="/consumers" class="btn btn-outline-primary">
+            ← Back to Consumers
+        </a>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="details-status">
+            Loading consumer details...
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+    else if (consumer != null)
+    {
+        <div class="consumer-profile-card">
+            <div class="profile-avatar">👤</div>
+
+            <div>
+                <h3>@consumer.ConsumerName</h3>
+                <span class="consumer-id">
+                    Consumer ID: @consumer.ConsumerId
+                </span>
+            </div>
+        </div>
+
+        <div class="details-grid">
+
+            <!-- Consumer Information -->
+            <div class="details-card">
+                <h4>Consumer Information</h4>
+
+                <div class="detail-row">
+                    <span>Consumer ID</span>
+                    <strong>@consumer.ConsumerId</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Consumer Name</span>
+                    <strong>@consumer.ConsumerName</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Mobile Number</span>
+                    <strong>@Display(consumer.MobileNumber)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Email</span>
+                    <strong>@Display(consumer.Email)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Address</span>
+                    <strong>@Display(consumer.Address)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Registered On</span>
+                    <strong>@DisplayDateTime(consumer.CreatedAt)</strong>
+                </div>
+            </div>
+
+            <!-- Meter Information -->
+            <div class="details-card">
+                <h4>Meter Information</h4>
+
+                <div class="detail-row">
+                    <span>Meter ID</span>
+                    <strong>@Display(consumer.MeterId)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Meter Number (MSN)</span>
+                    <strong>@Display(consumer.Msn)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Meter Type</span>
+                    <strong>@Display(consumer.MeterType)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Meter Status</span>
+                    <strong>
+                        @if (!string.IsNullOrWhiteSpace(consumer.MeterStatus))
+                        {
+                            <span class="status-badge">
+                                @consumer.MeterStatus
+                            </span>
+                        }
+                        else
+                        {
+                            <span>-</span>
+                        }
+                    </strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Installation Date</span>
+                    <strong>@DisplayDate(consumer.InstallationDate)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Mapping Valid From</span>
+                    <strong>@DisplayDate(consumer.MappingValidFrom)</strong>
+                </div>
+            </div>
+
+            <!-- Prepaid Account -->
+            <div class="details-card account-card">
+                <h4>Prepaid Account</h4>
+
+                <div class="detail-row">
+                    <span>Account ID</span>
+                    <strong>@Display(consumer.AccountId)</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Opening Balance</span>
+                    <strong>
+                        @DisplayCurrency(consumer.OpeningBalance)
+                    </strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Current Balance</span>
+                    <strong class="current-balance">
+                        @DisplayCurrency(consumer.CurrentBalance)
+                    </strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Last Updated</span>
+                    <strong>@DisplayDateTime(consumer.AccountUpdatedAt)</strong>
+                </div>
+            </div>
+
+        </div>
+    }
+
+</div>
+
+@code {
+    [Parameter]
+    public long ConsumerId { get; set; }
+
+    private gas_meter_frontend.Models.ConsumerDetails? consumer;
+
+    private bool isLoading = true;
+
+    private string? errorMessage;
+
+    // Load the selected consumer's details when the route opens.
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadConsumerDetailsAsync();
+    }
+
+    private async Task LoadConsumerDetailsAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        consumer = null;
+
+        try
+        {
+            consumer =
+                await ConsumerDetailsService.GetConsumerDetailsAsync(
+                    ConsumerId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Display a dash when a value is unavailable.
+    private static string Display(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? "-" : value;
+    }
+
+    private static string Display(long? value)
+    {
+        return value?.ToString() ?? "-";
+    }
+
+    private static string DisplayDate(DateOnly? value)
+    {
+        return value?.ToString("dd-MMM-yyyy") ?? "-";
+    }
+
+    private static string DisplayDateTime(DateTime? value)
+    {
+        return value?.ToString("dd-MMM-yyyy hh:mm tt") ?? "-";
+    }
+
+    private static string DisplayCurrency(decimal? value)
+    {
+        return value.HasValue
+            ? value.Value.ToString(
+                "C2",
+                System.Globalization.CultureInfo.GetCultureInfo("en-IN"))
+            : "-";
+    }
+}

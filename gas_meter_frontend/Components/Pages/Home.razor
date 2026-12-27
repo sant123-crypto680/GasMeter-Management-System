@@ -1,0 +1,195 @@
+﻿
+@page "/"
+@using gas_meter_frontend.Models
+@inject gas_meter_frontend.Services.DashboardApiService DashboardService
+
+<PageTitle>Admin Dashboard</PageTitle>
+
+<div class="dashboard-page">
+
+    <!-- Dashboard heading -->
+    <div class="dashboard-heading">
+        <div>
+            <h2>Dashboard Overview</h2>
+            <p>Welcome to Gas Meter Management System</p>
+        </div>
+    </div>
+
+    <!-- Date filter section -->
+    <div class="filter-section">
+
+        <div class="filter-field">
+            <label>From Date</label>
+            <input type="date"
+                   class="form-control"
+                   @bind="fromDate" 
+                   @bind:event="onchange"/>
+        </div>
+
+        <div class="filter-field">
+            <label>To Date</label>
+            <input type="date"
+                   class="form-control"
+                   @bind="toDate" 
+                   @bind:event="onchange"/>
+        </div>
+
+        <button class="btn btn-primary load-button"
+                @onclick="LoadDashboardAsync"
+                disabled="@isLoading">
+
+            @(isLoading ? "Loading..." : "Apply Filter")
+
+        </button>
+
+    </div>
+
+    <!-- Show selected date range -->
+    @if (dashboard != null && !string.IsNullOrEmpty(loadedRange))
+    {
+        <div class="loaded-range">
+            Showing data for: <strong>@loadedRange</strong>
+        </div>
+    }
+
+    <!-- Loading -->
+    @if (isLoading)
+    {
+        <div class="status-message">
+            Loading dashboard data...
+        </div>
+    }
+
+    <!-- Error -->
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+
+    <!-- Dashboard cards -->
+    @if (dashboard != null)
+    {
+        <div class="dashboard-grid">
+
+            <div class="dashboard-card">
+                <div class="card-icon blue">👥</div>
+                <p>Total Consumers</p>
+                <h3>@dashboard.TotalConsumers.ToString("N0")</h3>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon purple">🔥</div>
+                <p>Total Meters</p>
+                <h3>@dashboard.TotalMeters.ToString("N0")</h3>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon green">✓</div>
+                <p>Active Meters</p>
+                <h3>@dashboard.ActiveMeters.ToString("N0")</h3>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon orange">📊</div>
+                <p>Total Billed Consumption</p>
+                <h3>@dashboard.TotalBilledConsumptionScm.ToString("N2")</h3>
+                <small>SCM</small>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon green">₹</div>
+                <p>Total Billed Amount</p>
+                <h3>₹ @dashboard.TotalBilledAmount.ToString("N2")</h3>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon blue">💳</div>
+                <p>Total Recharge Amount</p>
+                <h3>₹ @dashboard.TotalRechargeAmount.ToString("N2")</h3>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon purple">💰</div>
+                <p>Total Current Balance</p>
+                <h3>₹ @dashboard.TotalCurrentBalance.ToString("N2")</h3>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-icon orange">⚠</div>
+                <p>Low Balance Consumers</p>
+                <h3>@dashboard.LowBalanceConsumers.ToString("N0")</h3>
+            </div>
+
+        </div>
+
+        <!-- Average consumption -->
+        <div class="average-card">
+            <div>
+                <p>Average Daily Consumption</p>
+                <h3>
+                    @dashboard.AverageDailyConsumptionScm.ToString("N2") SCM
+                </h3>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    private DashboardSummary? dashboard;
+
+    // Selected date range.
+    private DateOnly fromDate = new(2026, 11, 1);
+    private DateOnly toDate = new(2026, 12, 15);
+
+    private bool isLoading = false;
+
+    private string? errorMessage;
+    private string? loadedRange;
+
+    // Load dashboard automatically when the page opens.
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardAsync();
+    }
+
+    // Apply selected dates and reload dashboard data.
+    private async Task LoadDashboardAsync()
+    {
+        // Validate date range.
+        if (fromDate > toDate)
+        {
+            errorMessage = "From Date cannot be greater than To Date.";
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            // Call backend API with selected dates.
+            var result =
+                await DashboardService.GetAdminDashboardSummaryAsync(
+                    fromDate,
+                    toDate
+                );
+
+            dashboard = result;
+
+            // Remember which dates produced the displayed data.
+            loadedRange =
+                $"{fromDate:dd-MMM-yyyy} to {toDate:dd-MMM-yyyy}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

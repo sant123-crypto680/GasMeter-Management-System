@@ -1,0 +1,263 @@
+@page "/recharge-history"
+@using gas_meter_frontend.Models
+@inject gas_meter_frontend.Services.ConsumerApiService ConsumerService
+@inject NavigationManager Navigation
+
+<PageTitle>Recharge History</PageTitle>
+
+<div class="billing-consumers-page">
+
+    <div class="page-heading">
+        <div>
+            <h2>Recharge History</h2>
+            <p>Select a consumer to view their recharge and transaction records.</p>
+        </div>
+    </div>
+
+    <!-- Search -->
+    <div class="billing-toolbar">
+
+        <div class="search-box">
+            <input class="form-control"
+                   type="text"
+                   placeholder="Search by consumer name or mobile number"
+                   @bind="searchText"
+                   @bind:event="oninput"
+                   @onkeydown="HandleSearchKeyDown" />
+
+            <button class="btn btn-primary"
+                    @onclick="SearchAsync"
+                    disabled="@isLoading">
+                Search
+            </button>
+        </div>
+
+        <button class="btn btn-outline-secondary"
+                @onclick="ClearSearchAsync"
+                disabled="@isLoading">
+            Clear
+        </button>
+
+    </div>
+
+    @if (consumerResponse != null)
+    {
+        <div class="records-info">
+            Total Consumers:
+            <strong>@consumerResponse.TotalRecords</strong>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="status-message">Loading consumers...</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    @if (!isLoading && consumerResponse != null)
+    {
+        @if (consumerResponse.Data.Count > 0)
+        {
+            <div class="billing-consumer-table-container">
+
+                <table class="table billing-consumer-table">
+                    <thead>
+                        <tr>
+                            <th>Consumer ID</th>
+                            <th>Consumer Name</th>
+                            <th>Mobile Number</th>
+                            <th>Meter Number</th>
+                            <th>Current Balance</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var consumer in consumerResponse.Data)
+                        {
+                            <tr>
+                                <td>@consumer.ConsumerId</td>
+
+                                <td class="consumer-name">
+                                    @consumer.ConsumerName
+                                </td>
+
+                                <td>@(consumer.MobileNumber ?? "-")</td>
+
+                                <td>@(consumer.Msn ?? "-")</td>
+
+                                <td class="balance">
+                                    @if (consumer.CurrentBalance.HasValue)
+                                    {
+                                        @consumer.CurrentBalance.Value.ToString(
+                                            "C2",
+                                            System.Globalization.CultureInfo.GetCultureInfo("en-IN"))
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <button class="btn btn-sm btn-primary"
+                                            @onclick="() => ViewTransactions(consumer.ConsumerId)">
+                                        View Transactions
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+            </div>
+        }
+        else
+        {
+            <div class="empty-message">No consumers found.</div>
+        }
+
+        <!-- Pagination -->
+        @if (consumerResponse.TotalRecords > 0)
+        {
+            <div class="pagination-section">
+
+                <div class="pagination-info">
+                    Showing @StartRecord to @EndRecord
+                    of @consumerResponse.TotalRecords consumers
+                </div>
+
+                <div class="pagination-buttons">
+
+                    <button class="btn btn-outline-primary"
+                            @onclick="PreviousPageAsync"
+                            disabled="@(currentPage <= 1 || isLoading)">
+                        Previous
+                    </button>
+
+                    <span class="page-number">
+                        Page @currentPage of @TotalPages
+                    </span>
+
+                    <button class="btn btn-outline-primary"
+                            @onclick="NextPageAsync"
+                            disabled="@(currentPage >= TotalPages || isLoading)">
+                        Next
+                    </button>
+
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private ConsumerListResponse? consumerResponse;
+
+    private string searchText = string.Empty;
+
+    private int currentPage = 1;
+    private int pageSize = 10;
+
+    private bool isLoading;
+    private string? errorMessage;
+
+    private int TotalPages =>
+        consumerResponse == null
+            ? 0
+            : (int)Math.Ceiling(
+                (double)consumerResponse.TotalRecords / pageSize);
+
+    private long StartRecord =>
+        consumerResponse == null || consumerResponse.TotalRecords == 0
+            ? 0
+            : ((long)(currentPage - 1) * pageSize) + 1;
+
+    private long EndRecord =>
+        consumerResponse == null
+            ? 0
+            : Math.Min(
+                (long)currentPage * pageSize,
+                consumerResponse.TotalRecords);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadConsumersAsync();
+    }
+
+    // Fetches consumers from the backend.
+    private async Task LoadConsumersAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            consumerResponse = await ConsumerService.GetConsumersAsync(
+                searchText,
+                currentPage,
+                pageSize);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Searches consumers.
+    private async Task SearchAsync()
+    {
+        currentPage = 1;
+        await LoadConsumersAsync();
+    }
+
+    // Searches when Enter is pressed.
+    private async Task HandleSearchKeyDown(
+        Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SearchAsync();
+        }
+    }
+
+    // Clears the search.
+    private async Task ClearSearchAsync()
+    {
+        searchText = string.Empty;
+        currentPage = 1;
+        await LoadConsumersAsync();
+    }
+
+    // Opens the selected consumer's transaction history.
+    private void ViewTransactions(long consumerId)
+    {
+        Navigation.NavigateTo($"/consumer-recharge-history/{consumerId}");
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (currentPage > 1)
+        {
+            currentPage--;
+            await LoadConsumersAsync();
+        }
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (currentPage < TotalPages)
+        {
+            currentPage++;
+            await LoadConsumersAsync();
+        }
+    }
+}

@@ -1,0 +1,196 @@
+﻿
+.consumer-billing-page {
+    padding: 22px 24px;
+    min-height: calc(100vh - 70px);
+    background-color: #f5f7fb;
+}
+
+.billing-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 24px;
+}
+
+    .billing-heading h2 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 6px;
+    }
+
+    .billing-heading p {
+        color: #64748b;
+        margin-bottom: 0;
+        font-size: 15px;
+    }
+
+.consumer-summary-card {
+    display: flex;
+    gap: 70px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+}
+
+.summary-label {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.consumer-summary-card h3 {
+    color: #1e293b;
+    font-size: 23px;
+    font-weight: 700;
+    margin-top: 6px;
+    margin-bottom: 0;
+}
+
+.billing-filter-card {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 15px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.filter-field {
+    width: 220px;
+}
+
+    .filter-field label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        color: #475569;
+        margin-bottom: 7px;
+    }
+
+    .filter-field input {
+        height: 42px;
+    }
+
+.filter-actions {
+    display: flex;
+    gap: 10px;
+}
+
+    .filter-actions button {
+        height: 42px;
+    }
+
+.billing-table-container {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.billing-table {
+    min-width: 850px;
+    margin-bottom: 0;
+}
+
+    .billing-table thead th {
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 16px;
+        white-space: nowrap;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .billing-table tbody td {
+        padding: 16px;
+        vertical-align: middle;
+        color: #475569;
+        font-size: 14px;
+    }
+
+    .billing-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+.consumption {
+    font-weight: 600;
+    color: #2563eb !important;
+}
+
+.energy-cost {
+    font-weight: 700;
+    color: #15803d !important;
+    white-space: nowrap;
+}
+
+.pagination-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 18px 4px;
+}
+
+.pagination-info {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.pagination-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.page-number {
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.empty-message,
+.status-message {
+    padding: 30px;
+    text-align: center;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    color: #64748b;
+}
+
+@media (max-width: 650px) {
+    .consumer-billing-page {
+        padding: 16px;
+    }
+
+    .billing-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .consumer-summary-card {
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .billing-filter-card {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .filter-field {
+        width: 100%;
+    }
+
+    .pagination-section {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

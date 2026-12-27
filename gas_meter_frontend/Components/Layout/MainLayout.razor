@@ -1,0 +1,37 @@
+﻿
+@inherits LayoutComponentBase
+
+<div class="app-layout">
+
+    <!-- Sidebar navigation -->
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+
+    <!-- Main content section -->
+    <main class="main-section">
+
+        <!-- Top header -->
+        <header class="top-header">
+            <h5>Gas Meter Management System</h5>
+
+            <span class="admin-label">
+                Admin Panel
+            </span>
+        </header>
+
+        <!-- Selected page content appears here -->
+        <div class="page-content">
+            @Body
+        </div>
+
+    </main>
+
+</div>
+
+<!-- Blazor error message -->
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
