@@ -1,6 +1,7 @@
 @page "/recharge-history"
 @using gas_meter_frontend.Models
 @inject gas_meter_frontend.Services.ConsumerApiService ConsumerService
+@inject gas_meter_frontend.Services.ToastService ToastService
 @inject NavigationManager Navigation
 
 <PageTitle>Recharge History</PageTitle>
@@ -20,7 +21,7 @@
         <div class="search-box">
             <input class="form-control"
                    type="text"
-                   placeholder="Search by consumer name or mobile number"
+                   placeholder="Search by consumer name or mobile number or meter number"
                    @bind="searchText"
                    @bind:event="oninput"
                    @onkeydown="HandleSearchKeyDown" />
@@ -217,6 +218,25 @@
     {
         currentPage = 1;
         await LoadConsumersAsync();
+
+        if (!string.IsNullOrEmpty(errorMessage))
+        {
+            ToastService.ShowError(errorMessage);
+            return;
+        }
+
+        var count = consumerResponse?.TotalRecords ?? 0;
+        if (count == 0)
+        {
+            ToastService.ShowWarning($"No consumers matched \"{searchText}\".");
+        }
+        else
+        {
+            var filterLabel = string.IsNullOrWhiteSpace(searchText)
+                ? $"Showing all {count} consumer(s)."
+                : $"Found {count} consumer(s) matching \"{searchText.Trim()}\".";
+            ToastService.ShowSuccess(filterLabel);
+        }
     }
 
     // Searches when Enter is pressed.
@@ -235,6 +255,15 @@
         searchText = string.Empty;
         currentPage = 1;
         await LoadConsumersAsync();
+
+        if (string.IsNullOrEmpty(errorMessage))
+        {
+            ToastService.ShowInfo($"Filter cleared. Showing {consumerResponse?.TotalRecords ?? 0} consumer(s).");
+        }
+        else
+        {
+            ToastService.ShowError(errorMessage);
+        }
     }
 
     // Opens the selected consumer's transaction history.

@@ -1,11 +1,14 @@
 
-@page "/monthly-consumption-report"
+@page "/consumption-report"
 
 @using System.Globalization
+@using System.Text
 @using gas_meter_frontend.Models.Reports
 @using gas_meter_frontend.Services
 
 @inject ReportsApiService ReportsApi
+@inject ToastService ToastService
+@inject IJSRuntime JS
 
 <PageTitle>Consumption Analytics</PageTitle>
 
@@ -74,9 +77,22 @@
 
                 <button type="button"
                         class="generate-btn"
-                        @onclick="LoadReportAsync"
+                        @onclick="() => LoadReportAsync(true)"
                         disabled="@IsLoading">
                     @(IsLoading ? "Loading..." : "Generate Report")
+                </button>
+
+                <button type="button"
+                        class="download-btn"
+                        title="Download current page report (CSV)"
+                        aria-label="Download current page report"
+                        @onclick="DownloadCurrentPageAsync"
+                        disabled="@(!CanDownloadCurrentPage)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
                 </button>
             </div>
         </div>
@@ -618,11 +634,11 @@
         SelectedReport = reportType;
         ResetPagination();
 
-        await LoadReportAsync();
+        await LoadReportAsync(true);
     }
 
     // LOAD REPORT
-    private async Task LoadReportAsync()
+    private async Task LoadReportAsync(bool showToast = false)
     {
         if (string.IsNullOrWhiteSpace(SelectedMonth) ||
             !DateOnly.TryParseExact(
@@ -633,6 +649,10 @@
                 out var month))
         {
             ErrorMessage = "Please select a valid month.";
+            if (showToast)
+            {
+                ToastService.ShowError(ErrorMessage);
+            }
             return;
         }
 
@@ -656,14 +676,167 @@
             }
 
             HasLoaded = true;
+
+            if (showToast)
+            {
+                var count = SelectedReport == "Daily" ? DailyConsumerCount : MonthlyConsumerCount;
+                if (count == 0)
+                {
+                    ToastService.ShowWarning($"No records found for {SelectedMonthLabel}.");
+                }
+                else
+                {
+                    ToastService.ShowSuccess(
+                        $"Loaded {SelectedReport} report for {SelectedMonthLabel} ({count} consumers).");
+                }
+            }
         }
         catch (Exception ex)
         {
             ErrorMessage = $"Unable to load report: {ex.Message}";
+            if (showToast)
+            {
+                ToastService.ShowError(ErrorMessage);
+            }
         }
         finally
         {
             IsLoading = false;
         }
+    }
+
+    private bool CanDownloadCurrentPage =>
+        !IsLoading &&
+        HasLoaded &&
+        (SelectedReport == "Daily" ? DailyPageRows.Any() : MonthlyPageRows.Any());
+
+    // DOWNLOAD CURRENT PAGE AS CSV
+    private async Task DownloadCurrentPageAsync()
+    {
+        if (!CanDownloadCurrentPage)
+        {
+            ToastService.ShowWarning("No records available on the current page to download.");
+            return;
+        }
+
+        var csv = new StringBuilder();
+        string fileName;
+        int exportedCount;
+
+        if (SelectedReport == "Daily")
+        {
+            var rows = DailyPageRows;
+            exportedCount = rows.Count;
+            var days = DaysInSelectedMonth;
+
+            var headers = new List<string>
+            {
+                "Consumer ID",
+                "Consumer Name",
+                "MSN",
+                "Previous Month SCM",
+                "Current Month Reading"
+            };
+            headers.AddRange(days.Select(d => d.ToString("dd-MMM", CultureInfo.InvariantCulture)));
+            headers.Add("Total SCM");
+            csv.AppendLine(string.Join(",", headers.Select(EscapeCsv)));
+
+            foreach (var row in rows)
+            {
+                var cols = new List<string>
+                {
+                    row.ConsumerId?.ToString() ?? "",
+                    row.ConsumerName ?? "",
+                    row.Msn ?? "-",
+                    row.PreviousMonthConsumption.ToString("F3", CultureInfo.InvariantCulture),
+                    row.CurrentMonthReading ?? "-"
+                };
+
+                foreach (var day in days)
+                {
+                    var key = day.ToString("dd-MMM", CultureInfo.InvariantCulture);
+                    var val = row.DailyConsumption.GetValueOrDefault(key, 0m);
+                    cols.Add(val.ToString("F3", CultureInfo.InvariantCulture));
+                }
+
+                cols.Add(row.TotalScm.ToString("F3", CultureInfo.InvariantCulture));
+                csv.AppendLine(string.Join(",", cols.Select(EscapeCsv)));
+            }
+
+            // Page Total row
+            var totalCols = new List<string> { "Page Total", "", "", "", "" };
+            foreach (var day in days)
+            {
+                var key = day.ToString("dd-MMM", CultureInfo.InvariantCulture);
+                var daySum = rows.Sum(r => r.DailyConsumption.GetValueOrDefault(key, 0m));
+                totalCols.Add(daySum.ToString("F3", CultureInfo.InvariantCulture));
+            }
+            totalCols.Add(rows.Sum(r => r.TotalScm).ToString("F3", CultureInfo.InvariantCulture));
+            csv.AppendLine(string.Join(",", totalCols.Select(EscapeCsv)));
+
+            fileName = $"daily-consumption-{SelectedMonth}-page-{DailyCurrentPage}.csv";
+        }
+        else
+        {
+            var rows = MonthlyPageRows;
+            exportedCount = rows.Count;
+
+            csv.AppendLine(string.Join(",", new[]
+            {
+                "Consumer ID",
+                "Consumer Name",
+                "MSN",
+                "Previous Month SCM",
+                "Current Month SCM",
+                "Current Month Cost (INR)"
+            }.Select(EscapeCsv)));
+
+            foreach (var row in rows)
+            {
+                csv.AppendLine(string.Join(",", new[]
+                {
+                    row.ConsumerId?.ToString() ?? "",
+                    row.ConsumerName ?? "",
+                    row.Msn ?? "-",
+                    row.PreviousMonthConsumption.ToString("F3", CultureInfo.InvariantCulture),
+                    row.CurrentMonthConsumption.ToString("F3", CultureInfo.InvariantCulture),
+                    row.CurrentMonthCost.ToString("F2", CultureInfo.InvariantCulture)
+                }.Select(EscapeCsv)));
+            }
+
+            csv.AppendLine(string.Join(",", new[]
+            {
+                "Page Total",
+                "",
+                "",
+                rows.Sum(r => r.PreviousMonthConsumption).ToString("F3", CultureInfo.InvariantCulture),
+                rows.Sum(r => r.CurrentMonthConsumption).ToString("F3", CultureInfo.InvariantCulture),
+                rows.Sum(r => r.CurrentMonthCost).ToString("F2", CultureInfo.InvariantCulture)
+            }.Select(EscapeCsv)));
+
+            fileName = $"monthly-summary-{SelectedMonth}-page-{MonthlyCurrentPage}.csv";
+        }
+
+        var preamble = Encoding.UTF8.GetPreamble();
+        var body = Encoding.UTF8.GetBytes(csv.ToString());
+        var bytes = new byte[preamble.Length + body.Length];
+        Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+        Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
+
+        await JS.InvokeVoidAsync("downloadFileFromBytes", fileName, "text/csv;charset=utf-8;", bytes);
+
+        var currentPage = SelectedReport == "Daily" ? DailyCurrentPage : MonthlyCurrentPage;
+        ToastService.ShowSuccess(
+            $"Downloaded {SelectedReport} report (Page {currentPage}, {exportedCount} consumer(s)).",
+            "Report Downloaded");
+    }
+
+    private static string EscapeCsv(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return "\"\"";
+
+        var escaped = value.Replace("\"", "\"\"");
+        return $"\"{escaped}\"";
     }
 }

@@ -1,6 +1,7 @@
 @page "/consumer-recharge-history/{ConsumerId:long}"
 @using gas_meter_frontend.Models
 @inject gas_meter_frontend.Services.ConsumerApiService ConsumerService
+@inject gas_meter_frontend.Services.ToastService ToastService
 @inject NavigationManager Navigation
 
 <PageTitle>Consumer Recharge History</PageTitle>
@@ -273,6 +274,22 @@
     {
         currentPage = 1;
         await LoadTransactionsAsync();
+
+        if (!string.IsNullOrEmpty(errorMessage))
+        {
+            ToastService.ShowError(errorMessage);
+            return;
+        }
+
+        var count = transactionResponse?.TotalRecords ?? 0;
+        if (count == 0)
+        {
+            ToastService.ShowWarning("No transactions found for the selected filters.");
+        }
+        else
+        {
+            ToastService.ShowSuccess($"Showing {count} transaction(s).");
+        }
     }
 
     // Clears all filters.
@@ -284,6 +301,15 @@
         currentPage = 1;
 
         await LoadTransactionsAsync();
+
+        if (string.IsNullOrEmpty(errorMessage))
+        {
+            ToastService.ShowInfo($"Filters cleared. Showing {transactionResponse?.TotalRecords ?? 0} transaction(s).");
+        }
+        else
+        {
+            ToastService.ShowError(errorMessage);
+        }
     }
 
     private async Task PreviousPageAsync()

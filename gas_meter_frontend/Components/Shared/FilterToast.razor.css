@@ -1,0 +1,130 @@
+.toast-container {
+    position: fixed;
+    top: 80px;
+    right: 24px;
+    z-index: 1100;
+    max-width: 390px;
+    width: calc(100% - 32px);
+    pointer-events: none;
+}
+
+.toast-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left-width: 4px;
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    pointer-events: auto;
+    animation: toast-slide-in 0.22s ease-out;
+}
+
+.toast-success {
+    border-left-color: #16a34a;
+}
+
+    .toast-success .toast-icon {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+.toast-info {
+    border-left-color: #2563eb;
+}
+
+    .toast-info .toast-icon {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+
+.toast-warning {
+    border-left-color: #d97706;
+}
+
+    .toast-warning .toast-icon {
+        background: #fef3c7;
+        color: #d97706;
+    }
+
+.toast-error {
+    border-left-color: #dc2626;
+}
+
+    .toast-error .toast-icon {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+.toast-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.toast-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.toast-title {
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.toast-message {
+    margin-top: 3px;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.toast-close {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    padding: 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+    .toast-close:hover {
+        background: #f1f5f9;
+        color: #334155;
+    }
+
+@keyframes toast-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 650px) {
+    .toast-container {
+        top: auto;
+        bottom: 16px;
+        right: 16px;
+        left: 16px;
+        width: auto;
+        max-width: none;
+    }
+}

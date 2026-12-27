@@ -2,6 +2,7 @@
 @page "/consumer-billing-history/{ConsumerId:long}"
 @using gas_meter_frontend.Models
 @inject gas_meter_frontend.Services.ConsumerApiService ConsumerService
+@inject gas_meter_frontend.Services.ToastService ToastService
 @inject NavigationManager Navigation
 
 <PageTitle>Consumer Billing History</PageTitle>
@@ -259,6 +260,22 @@
     {
         currentPage = 1;
         await LoadBillingHistoryAsync();
+
+        if (!string.IsNullOrEmpty(errorMessage))
+        {
+            ToastService.ShowError(errorMessage);
+            return;
+        }
+
+        var count = billingResponse?.TotalRecords ?? 0;
+        if (count == 0)
+        {
+            ToastService.ShowWarning("No billing records found for the selected dates.");
+        }
+        else
+        {
+            ToastService.ShowSuccess($"Showing {count} billing record(s).");
+        }
     }
 
     // Clears date filters and reloads all billing records.
@@ -269,6 +286,15 @@
         currentPage = 1;
 
         await LoadBillingHistoryAsync();
+
+        if (string.IsNullOrEmpty(errorMessage))
+        {
+            ToastService.ShowInfo($"Filters cleared. Showing {billingResponse?.TotalRecords ?? 0} billing record(s).");
+        }
+        else
+        {
+            ToastService.ShowError(errorMessage);
+        }
     }
 
     private async Task PreviousPageAsync()

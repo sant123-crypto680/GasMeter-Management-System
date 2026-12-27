@@ -1,7 +1,8 @@
-﻿
+
 @page "/"
 @using gas_meter_frontend.Models
 @inject gas_meter_frontend.Services.DashboardApiService DashboardService
+@inject gas_meter_frontend.Services.ToastService ToastService
 
 <PageTitle>Admin Dashboard</PageTitle>
 
@@ -35,7 +36,7 @@
         </div>
 
         <button class="btn btn-primary load-button"
-                @onclick="LoadDashboardAsync"
+                @onclick="() => LoadDashboardAsync(true)"
                 disabled="@isLoading">
 
             @(isLoading ? "Loading..." : "Apply Filter")
@@ -156,12 +157,16 @@
     }
 
     // Apply selected dates and reload dashboard data.
-    private async Task LoadDashboardAsync()
+    private async Task LoadDashboardAsync(bool showToast = false)
     {
         // Validate date range.
         if (fromDate > toDate)
         {
             errorMessage = "From Date cannot be greater than To Date.";
+            if (showToast)
+            {
+                ToastService.ShowError(errorMessage);
+            }
             return;
         }
 
@@ -182,10 +187,19 @@
             // Remember which dates produced the displayed data.
             loadedRange =
                 $"{fromDate:dd-MMM-yyyy} to {toDate:dd-MMM-yyyy}";
+
+            if (showToast)
+            {
+                ToastService.ShowSuccess($"Showing data for {loadedRange}.");
+            }
         }
         catch (Exception ex)
         {
             errorMessage = ex.Message;
+            if (showToast)
+            {
+                ToastService.ShowError(ex.Message);
+            }
         }
         finally
         {

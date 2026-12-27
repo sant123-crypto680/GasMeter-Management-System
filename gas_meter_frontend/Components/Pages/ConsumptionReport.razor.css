@@ -229,6 +229,38 @@
         cursor: not-allowed;
     }
 
+.download-btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: #ffffff;
+    color: #2563eb;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+    .download-btn:hover:not(:disabled) {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+        transform: translateY(-1px);
+    }
+
+    .download-btn:active:not(:disabled) {
+        transform: translateY(0);
+    }
+
+    .download-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
 /* SUMMARY CARDS */
 
 .summary-cards {
@@ -534,17 +566,16 @@
     }
 
     .month-actions {
-        flex-direction: column;
-        align-items: stretch;
+        flex-wrap: wrap;
     }
 
         .month-actions input {
-            flex: none;
+            flex: 1 1 100%;
             width: 100%;
         }
 
     .generate-btn {
-        width: 100%;
+        flex: 1;
     }
 
     .summary-cards {

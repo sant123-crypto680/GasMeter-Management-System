@@ -1,0 +1,125 @@
+@using gas_meter_frontend.Services
+@inject ToastService ToastService
+@implements IDisposable
+
+@if (_isVisible && _currentToast is not null)
+{
+    <div class="toast-container" role="status" aria-live="polite">
+        <div class="toast-card @GetLevelClass(_currentToast.Level)">
+            <div class="toast-icon" aria-hidden="true">
+                @switch (_currentToast.Level)
+                {
+                    case ToastLevel.Success:
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                        </svg>
+                        break;
+                    case ToastLevel.Warning:
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                            <line x1="12" y1="9" x2="12" y2="13" />
+                            <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                        break;
+                    case ToastLevel.Error:
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="15" y1="9" x2="9" y2="15" />
+                            <line x1="9" y1="9" x2="15" y2="15" />
+                        </svg>
+                        break;
+                    default:
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="12" y1="16" x2="12" y2="12" />
+                            <line x1="12" y1="8" x2="12.01" y2="8" />
+                        </svg>
+                        break;
+                }
+            </div>
+
+            <div class="toast-body">
+                <div class="toast-title">@_currentToast.Title</div>
+                <div class="toast-message">@_currentToast.Message</div>
+            </div>
+
+            <button type="button"
+                    class="toast-close"
+                    aria-label="Close notification"
+                    @onclick="Dismiss">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private ToastMessage? _currentToast;
+    private bool _isVisible;
+    private CancellationTokenSource? _dismissCts;
+
+    protected override void OnInitialized()
+    {
+        ToastService.OnShow += HandleShow;
+        ToastService.OnHide += HandleHide;
+    }
+
+    private async void HandleShow(ToastMessage toast)
+    {
+        _dismissCts?.Cancel();
+        _dismissCts?.Dispose();
+        _dismissCts = new CancellationTokenSource();
+        var token = _dismissCts.Token;
+
+        _currentToast = toast;
+        _isVisible = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(toast.DurationMs, token);
+            if (!token.IsCancellationRequested)
+            {
+                _isVisible = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            // Replaced by a newer toast or dismissed manually.
+        }
+    }
+
+    private async void HandleHide()
+    {
+        _dismissCts?.Cancel();
+        _isVisible = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Dismiss()
+    {
+        _dismissCts?.Cancel();
+        _isVisible = false;
+    }
+
+    private static string GetLevelClass(ToastLevel level) => level switch
+    {
+        ToastLevel.Success => "toast-success",
+        ToastLevel.Warning => "toast-warning",
+        ToastLevel.Error => "toast-error",
+        _ => "toast-info"
+    };
+
+    public void Dispose()
+    {
+        ToastService.OnShow -= HandleShow;
+        ToastService.OnHide -= HandleHide;
+        _dismissCts?.Cancel();
+        _dismissCts?.Dispose();
+    }
+}

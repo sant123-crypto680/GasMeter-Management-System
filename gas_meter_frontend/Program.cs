@@ -27,6 +27,9 @@ builder.Services.AddScoped<ConsumerDetailsApiService>();
 // Register reports API service.
 builder.Services.AddScoped<ReportsApiService>();
 
+// Register toast notification service.
+builder.Services.AddScoped<ToastService>();
+
 var app = builder.Build();
 
 // Configure HTTP request pipeline.
