@@ -17,9 +17,9 @@ namespace gas_meter_backend.Repositories
             _connectionFactory = connectionFactory;
         }
 
-        // ==========================================
+        
         // 1. DAILY CONSUMPTION REPORT
-        // ==========================================
+       
         public async Task<List<DailyConsumptionReport>>
             GetDailyConsumptionReportAsync(DateOnly selectedMonth)
         {
@@ -96,9 +96,9 @@ namespace gas_meter_backend.Repositories
             return reports;
         }
 
-        // ==========================================
+        
         // 2. MONTHLY CONSUMPTION SUMMARY
-        // ==========================================
+        
         public async Task<List<MonthlyConsumptionReport>>
             GetMonthlyConsumptionSummaryAsync(DateOnly selectedMonth)
         {

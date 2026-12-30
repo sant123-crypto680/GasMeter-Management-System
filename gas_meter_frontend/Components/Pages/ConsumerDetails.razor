@@ -1,4 +1,7 @@
 @page "/consumer-details/{ConsumerId:long}"
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
 
 @using gas_meter_frontend.Models
 @using gas_meter_frontend.Services

@@ -1,5 +1,8 @@
 
 @page "/consumer-billing-history/{ConsumerId:long}"
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
 @using gas_meter_frontend.Models
 @inject gas_meter_frontend.Services.ConsumerApiService ConsumerService
 @inject gas_meter_frontend.Services.ToastService ToastService

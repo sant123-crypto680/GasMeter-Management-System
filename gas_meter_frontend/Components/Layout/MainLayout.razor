@@ -17,9 +17,19 @@
         <header class="top-header">
             <h5>Gas Meter Management System</h5>
 
-            <span class="admin-label">
-                Admin Panel
-            </span>
+            <div class="d-flex align-items-center gap-3">
+                <span class="admin-label">
+                    Admin Panel
+                </span>
+
+                <form method="post" action="/auth/logout">
+                    <AntiforgeryToken />
+
+                    <button type="submit" class="btn btn-danger">
+                        Logout
+                    </button>
+                </form>
+            </div>
         </header>
 
         <!-- Selected page content appears here -->
